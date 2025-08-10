@@ -12,25 +12,28 @@ LastEditTime: 2022-06-12 18:11:18
 from enum import Enum
 from typing import TypeVar
 
+from numpy import ndarray
+
 from mltools import __version__
 
 
 # enum
 class AugmentationTypes(Enum):
     """
-    `LabelImg` 目标识别
+    数据增强类型枚举类
 
-    `Labelme` 目标分割
+    用于定义不同的数据增强模式，支持目标识别、目标分割和仅图像增强三种类型
 
-    `NoLabel` 只增广图片，不增广标注文件
+    枚举值说明：
+        RECT = 1: LabelImg格式的目标识别增强模式，使用矩形框标注
+        POLYGON = 2: Labelme格式的目标分割增强模式，使用多边形标注
+        IMAGE_ONLY = 3: 仅增强图像，不处理标注文件的模式
     """
 
-    LabelImg = 1
-    Labelme = 2
-    NoLabel = 3
+    RECT = 1
+    POLYGON = 2
+    IMAGE_ONLY = 3
 
-
-from numpy import ndarray
 
 NullableNdArray = TypeVar("NullableNdArray", None, ndarray)
 PathOrNdarray = TypeVar("PathOrNdarray", str, ndarray)

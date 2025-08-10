@@ -1,3 +1,4 @@
+# pylint: disable=C0114 C0116 C0415 W0622
 import io
 import os.path as osp
 
@@ -115,7 +116,7 @@ def draw_label(label, img=None, label_names=None, colormap=None, **kwargs):
         fc = colormap[label_value]
         p = plt.Rectangle((0, 0), 1, 1, fc=fc)
         plt_handlers.append(p)
-        plt_titles.append("{value}: {name}".format(value=label_value, name=label_name))
+        plt_titles.append(f"{label_value}: {label_name}")
     plt.legend(plt_handlers, plt_titles, loc="lower right", framealpha=0.5)
 
     f = io.BytesIO()
@@ -126,7 +127,9 @@ def draw_label(label, img=None, label_names=None, colormap=None, **kwargs):
     plt.switch_backend(backend_org)
 
     out_size = (label_viz.shape[1], label_viz.shape[0])
-    out = PIL.Image.open(f).resize(out_size, PIL.Image.BILINEAR).convert("RGB")
+    out = (
+        PIL.Image.open(f).resize(out_size, PIL.Image.Resampling.BILINEAR).convert("RGB")
+    )
     out = np.asarray(out)
     return out
 

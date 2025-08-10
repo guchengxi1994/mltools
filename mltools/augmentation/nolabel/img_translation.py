@@ -1,5 +1,4 @@
 import os
-import random
 
 import numpy as np
 from skimage import io, transform
@@ -8,27 +7,42 @@ from mltools.augmentation import NullableNdArray, PathOrNdarray
 from mltools.log.logger import logger
 
 
-def img_translation(oriImg: PathOrNdarray, th: int = 0, tv: int = 0) -> NullableNdArray:
+def img_translation(
+    ori_img: PathOrNdarray, th: int = 0, tv: int = 0
+) -> NullableNdArray:
     """图像平移"""
-    if isinstance(oriImg, str):
-        if os.path.exists(oriImg):
-            img = io.imread(oriImg)
+    if isinstance(ori_img, str):
+        if os.path.exists(ori_img):
+            img = io.imread(ori_img)
         else:
             logger.error("Original image not found")
-            return
-    elif isinstance(oriImg, np.ndarray):
-        img = oriImg
+            return None
+    elif isinstance(ori_img, np.ndarray):
+        img = ori_img
     else:
         logger.error(
-            "parameter oriImg type error,expected a string or ndarray,got {}".format(
-                type(oriImg)
+            "parameter ori_img type error,expected a string or ndarray,got {}".format(
+                type(ori_img)
             )
         )
+        return None
 
-    imgShape = img.shape
+    img_shape = img.shape
 
-    trans_h = random.randint(0, int(0.5 * imgShape[1])) if th == 0 else th
-    trans_v = random.randint(0, int(0.5 * imgShape[0])) if tv == 0 else tv
+    # Allow negative translations for shifting in all directions
+    if th == 0:
+        trans_h = np.random.randint(
+            -int(0.5 * img_shape[1]), int(0.5 * img_shape[1]) + 1
+        )
+    else:
+        trans_h = th
+
+    if tv == 0:
+        trans_v = np.random.randint(
+            -int(0.5 * img_shape[0]), int(0.5 * img_shape[0]) + 1
+        )
+    else:
+        trans_v = tv
 
     tf_trans = transform.SimilarityTransform(translation=[trans_h, trans_v])
 

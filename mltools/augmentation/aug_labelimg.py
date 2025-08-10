@@ -1,3 +1,4 @@
+# pylint: disable=C0114
 import random
 import xml.etree.ElementTree as ET
 from copy import deepcopy
@@ -38,7 +39,7 @@ class LabelimgAugmentation(BaseAugmentation):
         super().__init__(
             imgs, parallel, savedPath, augNumber, augMethods, optionalMethods
         )
-        self.augType = AugmentationTypes.LabelImg
+        self.augType = AugmentationTypes.RECT
         self.labels = labels
 
     def onlyTrans(self):

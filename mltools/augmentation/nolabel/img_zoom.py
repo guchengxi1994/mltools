@@ -9,26 +9,27 @@ from mltools.augmentation import NullableNdArray, PathOrNdarray
 from mltools.log.logger import logger
 
 
-def img_zoom(oriImg: PathOrNdarray, size: float = 1.2) -> NullableNdArray:
+def img_zoom(ori_img: PathOrNdarray, size: float = 1.2) -> NullableNdArray:
     """size : The zoom factor along the axes, default 0.8~1.8"""
-    if isinstance(oriImg, str):
-        if os.path.exists(oriImg):
-            img = io.imread(oriImg)
+    if isinstance(ori_img, str):
+        if os.path.exists(ori_img):
+            img = io.imread(ori_img)
         else:
             logger.error("Original image not found")
-            return
-    elif isinstance(oriImg, np.ndarray):
-        img = oriImg
+            return None
+    elif isinstance(ori_img, np.ndarray):
+        img = ori_img
     else:
         logger.error(
             "parameter oriImg type error,expected a string or ndarray,got {}".format(
-                type(oriImg)
+                type(ori_img)
             )
         )
+        return None
 
     try:
         size = float(size)
-    except:
+    except (ValueError, TypeError):
         logger.warning("input {} type error ,got {}.".format("size", type(size)))
         size = random.uniform(0.8, 1.8)
         size = round(size, 2)
@@ -41,49 +42,45 @@ def _get_zoomed_img(img: np.ndarray, size: float) -> np.ndarray:
 
     original function was using `opencv-python`(cv2), this is using `numpy`,`skimage` and `scipy`
     """
-    imgDepth = 1
-    if len(img.shape) == 3:
-        zoomImg = ndimage.zoom(img, (size, size, 1), order=1)
-        imgDepth = 3
+    if size <= 0:
+        raise ValueError("Size must be a positive number.")
+
+    ori_img_shape = img.shape
+    img_depth = 1 if len(ori_img_shape) == 2 else ori_img_shape[2]
+
+    # Zoom the image
+    if img_depth == 3:
+        zoom_img = ndimage.zoom(img, (size, size, 1), order=1)
     else:
-        zoomImg = ndimage.zoom(img, size)
+        zoom_img = ndimage.zoom(img, size)
 
-    oriImgShape = img.shape
-    zoomImgShape = zoomImg.shape
+    zoom_img_shape = zoom_img.shape
+
     if size > 1:
-        vDis = zoomImgShape[0] - oriImgShape[0]
-        hDis = zoomImgShape[1] - oriImgShape[1]
+        v_dis = zoom_img_shape[0] - ori_img_shape[0]
+        h_dis = zoom_img_shape[1] - ori_img_shape[1]
 
-        vDisHalf = int(vDis * 0.5)
-        hDisHalf = int(hDis * 0.5)
+        v_dis_half = v_dis // 2
+        h_dis_half = h_dis // 2
 
-        res = zoomImg[
-            vDisHalf : zoomImgShape[0] + vDisHalf - vDis,
-            hDisHalf : zoomImgShape[1] + hDisHalf - hDis,
+        # Corrected slicing logic
+        res = zoom_img[
+            v_dis_half : v_dis_half + ori_img_shape[0],
+            h_dis_half : h_dis_half + ori_img_shape[1],
         ]
     elif size < 1:
-        # return zoomImg
-        vDis = abs(zoomImgShape[0] - oriImgShape[0])
-        hDis = abs(zoomImgShape[1] - oriImgShape[1])
-        vDisHalf = int(vDis * 0.5)
-        hDisHalf = int(hDis * 0.5)
-        if imgDepth == 1:
-            res = np.pad(
-                zoomImg, ((vDisHalf, vDis - vDisHalf), (hDisHalf, hDis - hDisHalf))
-            )
-        else:
-            r, g, b = zoomImg[:, :, 0], zoomImg[:, :, 1], zoomImg[:, :, 2]
-            zoomedR = np.pad(
-                r, ((vDisHalf, vDis - vDisHalf), (hDisHalf, hDis - hDisHalf))
-            )
-            zoomedG = np.pad(
-                g, ((vDisHalf, vDis - vDisHalf), (hDisHalf, hDis - hDisHalf))
-            )
-            zoomedB = np.pad(
-                b, ((vDisHalf, vDis - vDisHalf), (hDisHalf, hDis - hDisHalf))
-            )
+        v_dis = abs(zoom_img_shape[0] - ori_img_shape[0])
+        h_dis = abs(zoom_img_shape[1] - ori_img_shape[1])
+        v_dis_half = v_dis // 2
+        h_dis_half = h_dis // 2
 
-            res = np.dstack((zoomedR, zoomedG, zoomedB))
+        pad_width = ((v_dis_half, v_dis - v_dis_half), (h_dis_half, h_dis - h_dis_half))
+        if img_depth == 3:
+            pad_width = pad_width + ((0, 0),)  # Add zero padding for channels
+
+        res = np.pad(zoom_img, pad_width, mode="constant")
     else:
         res = img
-    return np.array(res, dtype=np.uint8)
+
+    # Ensure the output dtype matches the input
+    return res.astype(img.dtype)

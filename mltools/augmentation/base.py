@@ -9,45 +9,45 @@ class BaseAugmentation(ABC):
         self.config = c
 
     @abstractmethod
-    def append(self, imgPath):
-        self.imgs.append(imgPath)
+    def append(self, img_path):
+        self.imgs.append(img_path)
 
     @abstractmethod
     def __init__(
         self,
         imgs: List[str],
         parallel: bool = False,
-        savedPath: str = "",
-        augNumber: int = 1,
-        augMethods: List[str] = ["noise", "rotation", "trans", "flip", "zoom"],
-        optionalMethods: List[str] = [],
+        saved_path: str = "",
+        aug_number: int = 1,
+        aug_methods: List[str] = ["noise", "rotation", "trans", "flip", "zoom"],
+        optional_methods: List[str] = [],
     ) -> None:
         """
         @ imgs : 增广图片数组
         @ parallel : 是否并行（多进程）
-        @ savedPath : 结果保存路径，可不填
-        @ augNumber : 增广数量
-        @ augMethods : 增广用到的方法，默认的有 "noise", "rotation", "trans", "flip", "zoom"
-        @ optionalMethods : 增广用到的可选方法，默认为空数组,包括 crop, cutmix, cutout, distort, inpaint,
+        @ saved_path : 结果保存路径，可不填
+        @ aug_number : 增广数量
+        @ aug_methods : 增广用到的方法，默认的有 "noise", "rotation", "trans", "flip", "zoom"
+        @ optional_methods : 增广用到的可选方法，默认为空数组,包括 crop, cutmix, cutout, distort, inpaint,
                             mixup, mosaic, resize
         """
         self.imgs = imgs
         self.parallel = parallel
-        self.savedPath = savedPath
-        self.augNumber = augNumber
-        self.augMethods = augMethods
-        self.optionalMethods = optionalMethods
+        self.saved_path = saved_path
+        self.aug_number = aug_number
+        self.aug_methods = aug_methods
+        self.optional_methods = optional_methods
         self.config = {}
         self.__prepare()
 
     def __prepare(self):
-        if self.savedPath != "":
-            if os.path.exists(self.savedPath):
+        if self.saved_path != "":
+            if os.path.exists(self.saved_path):
                 pass
             else:
-                if not os.path.exists(self.savedPath):
-                    os.mkdir(self.savedPath)
+                if not os.path.exists(self.saved_path):
+                    os.mkdir(self.saved_path)
         else:
             if not os.path.exists("results"):
                 os.mkdir("results")
-            self.savedPath = "./results/"
+            self.saved_path = "./results/"

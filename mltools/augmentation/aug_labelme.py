@@ -47,7 +47,7 @@ class LabelmeAugementation(BaseAugmentation):
         super().__init__(
             imgs, parallel, savedPath, augNumber, augMethods, optionalMethods
         )
-        self.augType = AugmentationTypes.Labelme
+        self.augType = AugmentationTypes.POLYGON
         self.labels = labels
         self.yamlPath = yamlPath
 

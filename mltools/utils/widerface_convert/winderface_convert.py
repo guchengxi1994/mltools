@@ -1,3 +1,4 @@
+# pylint: disable=C0114 W0401 W0614 W0612 W1201 W1203 W0718
 import os
 from multiprocessing import Pool
 

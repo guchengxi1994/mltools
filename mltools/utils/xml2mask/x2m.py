@@ -1,3 +1,4 @@
+# pylint: disable=C0114 W0401 W0614 W0612 W1201 W1203 W0718
 import glob
 import os
 import xml.etree.ElementTree as ET
@@ -12,118 +13,146 @@ from mltools.utils.xml2yolo.xml2yolo import read_labels
 
 
 def yaml2dict(filepath):
-    if os.path.exists(filepath):
-        f = open(filepath)
+    """
+    将YAML文件转换为Python字典
+
+    参数:
+        filepath (str): YAML文件的路径
+
+    返回:
+        dict: 从YAML文件加载的数据字典
+
+    异常:
+        FileNotFoundError: 当指定的文件不存在时抛出
+    """
+    # 检查文件是否存在
+    if not os.path.exists(filepath):
+        raise FileNotFoundError("file not found")
+
+    # 读取YAML文件并转换为字典
+    with open(filepath, "r", encoding="utf-8") as f:
         y = yaml.load(f, Loader=yaml.FullLoader)
-        try:
-            f.close()
-        except:
-            pass
-        return y
-    else:
-        raise FileExistsError("file not found")
+    return y
 
 
-def labels2yaml(labels: list, savePath="", savefile=True):
-    # pass
+def labels2yaml(labels: list, save_path="", savefile=True):
+    """
+    将标签列表转换为YAML格式的标签映射文件
+
+    该函数将输入的标签列表转换为包含标签名称和对应ID的字典映射，
+    并可选择保存为YAML文件。背景标签"_background_"会被自动添加
+    并映射为ID 0，其他标签从ID 1开始递增分配。
+
+    参数:
+        labels (list): 标签名称列表
+        save_path (str): 保存YAML文件的路径，默认为空字符串
+        savefile (bool): 是否保存为文件，默认为True
+
+    返回:
+        dict: 包含"label_names"键的字典，其值为标签名称到ID的映射字典
+    """
+    # 确保背景标签存在
     if "_background_" not in labels:
         labels.append("_background_")
 
-    tmp = dict()
-    tmp["_background_"] = 0
-    classId = 1
-    for i in range(0, len(labels)):
-        x = labels[i].replace("\n", "").strip()
-        if x != "_background_":
-            tmp[x] = classId
-            classId += 1
-    data = dict()
-    data["label_names"] = tmp
-    del tmp
+    # 构建标签映射字典
+    label_dict = {"_background_": 0}
+    class_id = 1
+    for label in labels:
+        cleaned_label = label.strip()
+        if cleaned_label != "_background_":
+            label_dict[cleaned_label] = class_id
+            class_id += 1
 
+    data = {"label_names": label_dict}
+
+    # 保存为YAML文件
     if savefile:
         try:
-            with open(savePath + os.sep + "info.yaml", "w", encoding="utf-8") as f:
+            file_path = os.path.join(save_path, "info.yaml")
+            with open(file_path, "w", encoding="utf-8") as f:
                 yaml.dump(data, f, allow_unicode=True)
-            logger.info(
-                "successfully convert labels to yaml, see {}".format(
-                    savePath + os.sep + "info.yaml"
-                )
-            )
-        except Exception as e:
+            logger.info("successfully convert labels to yaml, see {}".format(file_path))
+        except (IOError, OSError) as e:
             logger.error(e)
 
     return data
 
 
-def generate_mask(xmlPath, parent_path="", label_masks=None, flag=True):
-    # classSet = set(labels)
-    if parent_path == "":
-        parent_path = os.path.dirname(xmlPath)
-    fileName = xmlPath.split(os.sep)[-1].replace(".xml", "")
-    # out_file = parent_path+os.sep+fileName+'.jpg'
+def generate_mask(xml_path, parent_path="", label_masks=None, flag=True):
+    """
+    根据XML标注文件生成对应的掩码图像（mask），每个目标类别占据一个唯一的ID值。
 
-    in_file = open(xmlPath, encoding="utf-8")
-    tree = ET.parse(in_file)
+    参数:
+        xml_path (str): XML标注文件的路径。
+        parent_path (str): 用于保存生成mask图像的父目录路径。若为空字符串，则默认为xml_path所在目录。
+        label_masks (dict): 可选的类别名称到ID映射字典。若为None，则会初始化一个新的映射。
+        flag (bool): 是否将生成的mask图像保存到磁盘。若为True则保存，否则仅返回数据。
+
+    返回:
+        tuple or dict: 如果flag为True，返回(label_masks, mask_path)，其中mask_path是保存的mask图像路径；
+                      否则只返回更新后的label_masks字典。
+    """
+    if parent_path == "":
+        parent_path = os.path.dirname(xml_path)
+    file_name = os.path.basename(xml_path).replace(".xml", "")
+    mask_dir = os.path.join(parent_path, "mask_")
+
+    with open(xml_path, encoding="utf-8") as in_file:
+        tree = ET.parse(in_file)
     root = tree.getroot()
     size = root.find("size")
-    w = int(size.find("width").text)
-    h = int(size.find("height").text)
+    width = int(size.find("width").text)
+    height = int(size.find("height").text)
 
-    mask_img = np.zeros((h, w)).astype(np.uint8)
+    # 初始化一个全零掩码图像，数据类型为uint8
+    mask_img = np.zeros((height, width), dtype=np.uint8)
 
-    generateClass = dict()
+    # 初始化类别映射表
+    if label_masks is None:
+        label_masks = dict()
+        generate_class = {"_background_": 0}
+        label_masks["label_names"] = generate_class
+    else:
+        generate_class = label_masks["label_names"]
 
+    # 遍历XML中的每个object标签，提取边界框并绘制到mask图像上
     for obj in root.iter("object"):
-        difficult = obj.find("difficult").text
-        clas = obj.find("name").text
-        xmlbox = obj.find("bndbox")
-        b = (
-            int(xmlbox.find("xmin").text),
-            int(xmlbox.find("xmax").text),
-            int(xmlbox.find("ymin").text),
-            int(xmlbox.find("ymax").text),
-        )
-        # print(b)
-        if label_masks is not None:
-            try:
-                generateClass = label_masks["label_names"]
-                classId = generateClass.get(clas)
+        try:
+            difficult = obj.find("difficult").text
+            class_name = obj.find("name").text
+            xml_box = obj.find("bndbox")
 
-                if classId is not None:
-                    mask_img[b[2] : b[3], b[0] : b[1]] = int(classId)
+            x_min = int(xml_box.find("xmin").text)
+            x_max = int(xml_box.find("xmax").text)
+            y_min = int(xml_box.find("ymin").text)
+            y_max = int(xml_box.find("ymax").text)
 
-                    # mask_img[b[2]+15:b[3]-15,b[0]+15:b[1]-15] = int(classId)
-                else:
-                    vals = generateClass.values()
-                    classId = max(vals) + 1
-                    mask_img[b[2] : b[3], b[0] : b[1]] = int(classId)
-                    generateClass[clas] = classId
+            # 确保坐标顺序正确（左上到右下）
+            x_min, x_max = sorted([x_min, x_max])
+            y_min, y_max = sorted([y_min, y_max])
 
-                    label_masks["label_names"] = generateClass
+            class_id = generate_class.get(class_name)
 
-            except Exception as e:
-                logger.error(e)
+            # 若该类别已存在，使用已有ID；否则分配新ID
+            if class_id is not None:
+                mask_img[y_min:y_max, x_min:x_max] = class_id
+            else:
+                class_id = max(generate_class.values()) + 1
+                mask_img[y_min:y_max, x_min:x_max] = class_id
+                generate_class[class_name] = class_id
+                label_masks["label_names"] = generate_class
 
-        else:
-            label_masks = dict()
-            generateClass[clas] = 1
-            generateClass["_background_"] = 0
-            label_masks["label_names"] = generateClass
-            mask_img[b[2] : b[3], b[0] : b[1]] = 1
-            label_masks["label_names"] = generateClass
+        except Exception as e:
+            logger.error(f"Error processing object: {e}")
 
+    # 根据flag决定是否保存mask图像
     if flag:
-        if not os.path.exists(parent_path + os.sep + "mask_"):
-            os.makedirs(parent_path + os.sep + "mask_")
-        io.imsave(parent_path + os.sep + "mask_" + os.sep + fileName + ".jpg", mask_img)
-        # io.imsave(parent_path+os.sep+'mask_'+os.sep+fileName+'.jpg',np.array(mask_img/np.max(mask_img)*255,dtype=np.uint8))
-        print(
-            "process finished. see {}".format(
-                parent_path + os.sep + "mask_" + os.sep + fileName + ".jpg"
-            )
-        )
-        return label_masks, parent_path + os.sep + "mask_" + os.sep + fileName + ".jpg"
+        os.makedirs(mask_dir, exist_ok=True)
+        mask_path = os.path.join(mask_dir, f"{file_name}.jpg")
+        io.imsave(mask_path, mask_img)
+        print(f"process finished. see {mask_path}")
+        return label_masks, mask_path
     else:
         return label_masks
 

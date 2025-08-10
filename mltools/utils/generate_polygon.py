@@ -11,71 +11,66 @@ from skimage.draw import polygon
 from skimage.morphology import convex_hull_image
 
 
-def generate_polygon(
-    imgShape: tuple,
-    startPoint: tuple = None,
-    convexHull: bool = False,
-    polygonPointCount: int = None,
-):
-    """imgShape 图片尺寸
-    startPoint polygon初始点，可为None
-    polygonPointCount polygon顶点个数，可为None
-    """
-    points = random.randint(4, 10) if polygonPointCount is None else polygonPointCount
-    mask = np.zeros((imgShape))
-
-    if startPoint is None:
-        startX = random.randint(0, int(0.5 * imgShape[0]))
-        startY = random.randint(0, int(0.5 * imgShape[1]))
+def _get_start_coords(img_shape, start_point):
+    """Helper function to determine starting coordinates."""
+    if start_point is None:
+        start_x = random.randint(0, int(0.5 * img_shape[0]))
+        start_y = random.randint(0, int(0.5 * img_shape[1]))
     else:
-        startX = (
-            startPoint[0]
-            if startPoint[0] < 0.5 * imgShape[0]
-            else int(0.5 * imgShape[0])
+        start_x = (
+            start_point[0]
+            if start_point[0] < 0.5 * img_shape[0]
+            else int(0.5 * img_shape[0])
         )
-        startY = (
-            startPoint[1]
-            if startPoint[1] < 0.5 * imgShape[1]
-            else int(0.5 * imgShape[1])
+        start_y = (
+            start_point[1]
+            if start_point[1] < 0.5 * img_shape[1]
+            else int(0.5 * img_shape[1])
         )
+    return start_x, start_y
 
-    x_cor = np.random.randint(startX, imgShape[0], points).tolist()
-    y_cor = np.random.randint(startY, imgShape[1], points).tolist()
-    # cor_xy = np.array(np.vstack((x_cor, y_cor)).T.tolist())
-    rr, cc = polygon(x_cor, y_cor)
+
+def generate_polygon(
+    img_shape: tuple,
+    start_point: tuple = None,
+    convex_hull: bool = False,
+    polygon_point_count: int = None,
+):
+    """Generate a polygon mask."""
+    points = (
+        random.randint(4, 10) if polygon_point_count is None else polygon_point_count
+    )
+    mask = np.zeros(img_shape, dtype=np.uint8)
+
+    start_x, start_y = _get_start_coords(img_shape, start_point)
+
+    # Generate row and column coordinates correctly
+    y_coords = np.random.randint(start_y, img_shape[1], points)
+    x_coords = np.random.randint(start_x, img_shape[0], points)
+
+    rr, cc = polygon(y_coords, x_coords)  # Correct order: rows, columns
     mask[rr, cc] = 255
-    mask = np.array(mask, dtype=np.uint8)
-    if convexHull:
+
+    if convex_hull:
         mask = convex_hull_image(mask, tolerance=0.2)
-        mask = np.array(mask * 255, dtype=np.uint8)
-    # if len(imgShape) == 3:
-    #     return np.dstack((mask, mask, mask))
-    # else:
-    #     return mask
+        mask = (mask * 255).astype(np.uint8)
+
     return mask
 
 
-def generate_rectangle(imgShape: tuple, startPoint: tuple = None):
-    mask = np.zeros((imgShape))
+def generate_rectangle(img_shape: tuple, start_point: tuple = None):
+    """Generate a rectangle mask."""
+    mask = np.zeros(img_shape, dtype=np.uint8)
 
-    if startPoint is None:
-        startX = random.randint(0, int(0.5 * imgShape[0]))
-        startY = random.randint(0, int(0.5 * imgShape[1]))
-    else:
-        startX = (
-            startPoint[0]
-            if startPoint[0] < 0.5 * imgShape[0]
-            else int(0.5 * imgShape[0])
-        )
-        startY = (
-            startPoint[1]
-            if startPoint[1] < 0.5 * imgShape[1]
-            else int(0.5 * imgShape[1])
-        )
+    start_x, start_y = _get_start_coords(img_shape, start_point)
 
-    rectHeight = random.randint(0, int(0.5 * imgShape[0]))
-    rectWidth = random.randint(0, int(0.5 * imgShape[1]))
+    rect_height = random.randint(1, max(1, int(0.5 * img_shape[0])))  # Avoid 0 height
+    rect_width = random.randint(1, max(1, int(0.5 * img_shape[1])))  # Avoid 0 width
 
-    mask[startX : startX + rectHeight, startY : startY + rectWidth] = 255
+    # Ensure the rectangle does not exceed image boundaries
+    end_x = min(start_x + rect_height, img_shape[0])
+    end_y = min(start_y + rect_width, img_shape[1])
 
-    return mask.astype(np.uint8)
+    mask[start_x:end_x, start_y:end_y] = 255
+
+    return mask

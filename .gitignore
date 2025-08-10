@@ -188,3 +188,5 @@ sk.txt
 logs/
 
 .DS_Store
+
+.vscode
